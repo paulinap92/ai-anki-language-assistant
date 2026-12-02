@@ -3,12 +3,17 @@
 # Mock pozwala stworzyć "udawany" obiekt.
 # Dzięki temu nie łączymy się z prawdziwym Gemini API.
 from unittest.mock import Mock
+from importlib import import_module
 
 # pytest daje nam fixture i mechanizm monkeypatch.
 import pytest
 
 # Importujemy klasę, którą chcemy testować.
 from src.ai.providers.gemini import GeminiVocabularyClient
+
+# Resolve the real module directly; Chaquopy's asset importer can omit parent
+# package attributes during regression discovery. Patch the same actual object.
+gemini_module = import_module("src.ai.providers.gemini")
 
 
 @pytest.fixture
@@ -30,7 +35,8 @@ def mock_genai_client(monkeypatch):
     #
     # na Mock, który po wywołaniu zwróci fake_google_client.
     monkeypatch.setattr(
-        "src.ai.providers.gemini.genai.Client",
+        gemini_module.genai,
+        "Client",
         Mock(return_value=fake_google_client),
     )
 
@@ -76,6 +82,7 @@ def test_generate_text_returns_response_text(
     # ARRANGE
     # Tworzymy udawaną odpowiedź Gemini.
     fake_response = Mock()
+    fake_response.usage_metadata = None
 
     # Udajemy, że Gemini zwróciło tekst:
     fake_response.text = "Generated response"
@@ -108,7 +115,9 @@ def test_generate_text_calls_gemini_with_model_and_prompt(
     # ARRANGE
     # Tworzymy udawaną odpowiedź.
     fake_response = Mock()
+    fake_response.usage_metadata = None
     fake_response.text = "Generated response"
+    fake_response.usage_metadata = Mock(prompt_token_count=11, candidates_token_count=7, total_token_count=18)
 
     # Ustawiamy, co ma zwrócić generate_content.
     mock_genai_client.models.generate_content.return_value = fake_response
@@ -126,6 +135,7 @@ def test_generate_text_calls_gemini_with_model_and_prompt(
         model="gemini-test-model",
         contents="Test prompt",
     )
+    assert gemini_client._last_usage_metadata == {"input_tokens": 11, "output_tokens": 7, "total_tokens": 18}
 
 
 def test_generate_text_returns_empty_string_when_response_has_no_text(
@@ -137,6 +147,7 @@ def test_generate_text_returns_empty_string_when_response_has_no_text(
     # ARRANGE
     # Tworzymy odpowiedź bez tekstu.
     fake_response = Mock()
+    fake_response.usage_metadata = None
     fake_response.text = None
 
     # Ustawiamy tę odpowiedź jako wynik generate_content.
@@ -182,6 +193,9 @@ def test_generate_card_uses_prompt_generator_and_parser(
     fake_card = Mock()
     fake_card.is_valid = True
     fake_card.word_or_phrase = "thorough"
+    fake_card.quality_warnings = []
+    validator = Mock(return_value=["fixture warning"])
+    monkeypatch.setattr(gemini_module, "validate_vocabulary_card", validator)
 
     # Udajemy parser.
     #
@@ -194,7 +208,8 @@ def test_generate_card_uses_prompt_generator_and_parser(
     # Podmieniamy prawdziwy build_vocabulary_prompt
     # w module gemini.py.
     monkeypatch.setattr(
-        "src.ai.providers.gemini.build_vocabulary_prompt",
+        gemini_module,
+        "build_vocabulary_prompt",
         fake_prompt_builder,
     )
 
@@ -217,6 +232,7 @@ def test_generate_card_uses_prompt_generator_and_parser(
     result = gemini_client.generate_card(
         word_or_phrase="thorough",
         target_language="English",
+        explanation_language="Polish",
     )
 
     # ASSERT 1
@@ -230,6 +246,7 @@ def test_generate_card_uses_prompt_generator_and_parser(
         "thorough",
         "English",
         "Polish",
+        "",
     )
 
     # ASSERT 3
@@ -237,7 +254,10 @@ def test_generate_card_uses_prompt_generator_and_parser(
     # został przekazany do _generate_text.
     fake_generate_text.assert_called_once_with(
         "Vocabulary prompt",
+        workflow="card",
     )
+    validator.assert_called_once_with(fake_card, expected_input="thorough", expected_target_language="English", expected_explanation_language="Polish", topic_context="")
+    assert fake_card.quality_warnings == ["fixture warning"]
 
     # ASSERT 4
     # Sprawdzamy, czy tekst z Gemini
@@ -276,7 +296,8 @@ def test_start_conversation_uses_prompt_generator_and_parser(
 
     # Podmieniamy prawdziwe zależności.
     monkeypatch.setattr(
-        "src.ai.providers.gemini.build_conversation_start_prompt",
+        gemini_module,
+        "build_conversation_start_prompt",
         fake_prompt_builder,
     )
 
@@ -307,12 +328,14 @@ def test_start_conversation_uses_prompt_generator_and_parser(
     fake_prompt_builder.assert_called_once_with(
         "daily life",
         "English",
+        "",
     )
 
     # ASSERT 3
     # _generate_text powinno dostać prompt.
     fake_generate_text.assert_called_once_with(
         "Conversation start prompt",
+        workflow="card",
     )
 
     # ASSERT 4
@@ -351,7 +374,8 @@ def test_review_conversation_answer_uses_prompt_generator_and_parser(
 
     # Podmieniamy prawdziwe zależności.
     monkeypatch.setattr(
-        "src.ai.providers.gemini.build_conversation_feedback_prompt",
+        gemini_module,
+        "build_conversation_feedback_prompt",
         fake_prompt_builder,
     )
 
@@ -375,6 +399,7 @@ def test_review_conversation_answer_uses_prompt_generator_and_parser(
         answer="I went to Tenerife.",
         target_language="English",
         improvement_level="Natural B1/B2",
+        feedback_language="Polish",
     )
 
     # ASSERT 1
@@ -389,12 +414,16 @@ def test_review_conversation_answer_uses_prompt_generator_and_parser(
         "I went to Tenerife.",
         "English",
         "Natural B1/B2",
+        "Polish",
+        "",
+        "",
     )
 
     # ASSERT 3
     # _generate_text powinno dostać gotowy prompt.
     fake_generate_text.assert_called_once_with(
         "Conversation feedback prompt",
+        workflow="review",
     )
 
     # ASSERT 4

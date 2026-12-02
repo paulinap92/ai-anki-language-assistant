@@ -1,4 +1,4 @@
-name: Android Python M2 offline regression
+name: Android Python M3A offline regression
 on:
   pull_request:
     paths:
@@ -11,13 +11,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: Python M2 - ${{ matrix.mode }}
+    name: Python M3A - ${{ matrix.mode }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        mode: [m2]
+        mode: [m3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,7 +40,9 @@ jobs:
         run: |
           python -m pip install pytest==8.4.2
           if [ "${{ matrix.mode }}" != pure ]; then python -m pip install 'pydantic==2.14.3' 'pydantic-core==2.50.4'; fi
-          if [ "${{ matrix.mode }}" = m2 ]; then python -m pip install 'requests==2.32.5' 'python-dotenv==1.1.1' 'pypdf==6.1.1'; fi
+          if [ "${{ matrix.mode }}" = m2 ] || [ "${{ matrix.mode }}" = m3 ]; then python -m pip install 'requests==2.32.5' 'python-dotenv==1.1.1' 'pypdf==6.1.1'; fi
+          if [ "${{ matrix.mode }}" = m3 ]; then python -m pip install 'google-genai==3.6.1' 'openai==3.62.0' 'jiter==0.19.0' 'pydantic==2.14.3' 'pydantic-core==2.50.4'; fi
+          python -m pip check
           cd app/build/staged-python
           python -m pytest -q -p no:cacheprovider m1_regression
       - name: Set up Android SDK command-line tools
@@ -56,6 +58,10 @@ jobs:
         if: matrix.mode != 'pure'
         working-directory: mobile-python-m1
         run: python fetch_android_wheels.py
+      - name: Fetch pinned Android jiter wheels
+        if: matrix.mode == 'm3'
+        working-directory: mobile-python-m1
+        run: python fetch_jiter_wheels.py
       - name: Build APK and instrumentation tests
         working-directory: mobile-python-m1
         run: gradle --no-daemon -PengineMode=${{ matrix.mode }} :app:assembleDebug :app:assembleDebugAndroidTest
@@ -76,11 +82,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: python-m2-${{ matrix.mode }}
+          name: python-m3-${{ matrix.mode }}
           if-no-files-found: warn
           retention-days: 7
           path: |
             mobile-python-m1/app/build/staged-python/m1_manifest.json
             mobile-python-m1/wheelhouse/wheel_manifest.json
+            mobile-python-m1/wheelhouse/jiter_manifest.json
             mobile-python-m1/app/build/outputs/apk/debug/*.apk
             mobile-python-m1/app/build/outputs/androidTest-results/**

@@ -73,6 +73,17 @@ M2_TESTS = (
     "tests/speech/test_voice_presets.py",
 )
 
+M3 = (
+    "src/ai/providers/gemini.py",
+    "src/ai/providers/openai_provider.py",
+    "src/speech/tts/gemini_tts.py",
+    "src/speech/tts/openai_tts.py",
+)
+M3_TESTS = (
+    "tests/ai/test_gemini.py",
+    "tests/ai/test_vocabulary_batch_generation.py",
+)
+
 def stage(mode):
     # Only this fixed generated directory is replaced.
     shutil.rmtree(DEST, ignore_errors=True)
@@ -85,7 +96,7 @@ def stage(mode):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
         hashes[rel] = {"output": str(output), "sha256": hashlib.sha256(data).hexdigest()}
-    for rel in PURE + (FULL if mode in ("full", "m2") else ()) + (M2 if mode == "m2" else ()):
+    for rel in PURE + (FULL if mode in ("full", "m2", "m3") else ()) + (M2 if mode in ("m2", "m3") else ()) + (M3 if mode == "m3" else ()):
         path = REPO / rel
         if path.is_dir():
             for child in sorted(path.rglob("*.py")):
@@ -96,23 +107,29 @@ def stage(mode):
     test_dir = DEST / "m1_regression"
     test_dir.mkdir()
     (test_dir / "__init__.py").write_text("", encoding="utf-8")
-    for rel in PURE_TESTS + (FULL_TESTS if mode in ("full", "m2") else ()) + (M2_TESTS if mode == "m2" else ()):
+    for rel in PURE_TESTS + (FULL_TESTS if mode in ("full", "m2", "m3") else ()) + (M2_TESTS if mode in ("m2", "m3") else ()) + (M3_TESTS if mode == "m3" else ()):
         # M2 includes practice/test_service.py and speech/test_service.py.
         # Preserve source bytes and give staged modules unique pytest names.
         # Keep the already validated M1 modes unchanged.
         test_path = Path(rel)
         name = (f"test_{test_path.parent.name}_{test_path.stem.removeprefix('test_')}.py"
-                if mode == "m2" else test_path.name)
+                if mode in ("m2", "m3") else test_path.name)
         output = "m1_regression/" + name
         if (DEST / output).exists():
             raise ValueError(f"Duplicate regression filename: {name}")
         copy(rel, output)
-    if mode == "m2":
+    if mode in ("m2", "m3"):
         shutil.copytree(HERE / "m2_bridge", DEST / "m2_bridge")
         for path in (HERE / "m2_tests").glob("*.py"):
             dest = test_dir / path.name
             if dest.exists():
                 raise ValueError(f"Duplicate M2 bridge test filename: {path.name}")
+            shutil.copyfile(path, dest)
+    if mode == "m3":
+        for path in (HERE / "m3_tests").glob("*.py"):
+            dest = test_dir / path.name
+            if dest.exists():
+                raise ValueError(f"Duplicate M3 regression filename: {path.name}")
             shutil.copyfile(path, dest)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     manifest = {"mode": mode, "git_commit": commit, "files": hashes}
@@ -122,5 +139,5 @@ def stage(mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("pure", "full", "m2"), required=True)
+    parser.add_argument("--mode", choices=("pure", "full", "m2", "m3"), required=True)
     stage(parser.parse_args().mode)
