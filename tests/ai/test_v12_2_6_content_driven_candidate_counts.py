@@ -14,7 +14,7 @@ def test_smart_vocabulary_has_no_fixed_candidate_quota() -> None:
         extraction_mode="Smart vocabulary",
     )
     assert "Candidate count must be driven by the source content" in prompt
-    assert "fixed number of candidates" in prompt
+    assert "never by a fixed quota or target number" in prompt
     assert "Smart vocabulary <= 80" not in prompt
     assert "keep Vocabulary + source examples <= 60" not in prompt
     assert "Hard output budgets" not in prompt

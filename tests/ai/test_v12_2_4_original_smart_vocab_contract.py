@@ -11,17 +11,19 @@ def _smart_prompt() -> str:
     )
 
 
-def test_smart_vocab_uses_controlled_recall_contract_again() -> None:
+def test_smart_vocab_uses_current_high_recall_contract() -> None:
     prompt = _smart_prompt()
-    assert "controlled recall, not runaway word mining" in prompt
-    assert "Do NOT extract every possible word from continuous prose" in prompt
+    assert "HIGH-RECALL candidate extraction, not ranking" in prompt
+    assert "For continuous prose, scan sentence by sentence from the beginning to the end of the source" in prompt
     assert "Candidate count must be driven by the source content" in prompt
-    assert "Never aim for 20, 60, 80, 100, or any other fixed number" in prompt
-    assert "prefer quality over quantity" in prompt
+    assert "never by a fixed quota or target number" in prompt
+    assert "Omit only obvious basic/function vocabulary" in prompt
+    assert "Do NOT choose an arbitrary top-N subset" in prompt
     assert "Smart vocabulary <= 80" not in prompt
 
 
-def test_smart_vocab_no_longer_requests_exhaustive_whole_document_mining() -> None:
+def test_smart_vocab_scans_whole_document_but_excludes_noise() -> None:
     prompt = _smart_prompt()
-    assert "scan the ENTIRE remaining document" not in prompt
-    assert "Continue through ALL other content-bearing sections" not in prompt
+    assert "First identify candidates exhaustively across the ENTIRE source" in prompt
+    assert "OCR garbage, duplicate items, page furniture" in prompt
+    assert "Never stop early because enough candidates have already been found" in prompt

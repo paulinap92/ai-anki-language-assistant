@@ -13,21 +13,26 @@ def test_batch_grammar_prompt_is_target_first_and_uses_support_language():
         explanation_language="Polish",
     )
 
-    assert "TARGET-FIRST" in prompt
+    assert "A short name of the grammar construction itself" in prompt
+    assert "It must not be a rule" in prompt
     assert '"target"' in prompt
     assert "have as a dynamic verb" in prompt
-    assert 'Bad: "Have with this meaning is a dynamic verb."' in prompt
-    assert 'Good: "We\'re having dinner at the moment."' in prompt
+    assert 'Bad TARGET:' in prompt
+    assert "this is a rule/explanation, not the name of the construction" in prompt
+    assert "We're having dinner at the moment." in prompt
     assert "Explanation language: Polish" in prompt
-    assert '"example_demonstrates_target": true' in prompt
+    assert '"example_demonstrates_structure": true' in prompt
+    assert '"target_is_structure": true' in prompt
 
 
 def test_batch_grammar_prompt_rejects_meta_sentence_as_example():
     prompt = build_batch_grammar_prompt("Third conditional", "English")
 
-    assert 'Bad: "Third conditional sentences are used to talk about hypothetical past situations."' in prompt
-    assert 'Good: "If I had known about the meeting, I would have joined you."' in prompt
-    assert "ONE concrete, natural sentence that actually demonstrates the target" in prompt
+    assert 'Bad EXAMPLE:' in prompt
+    assert '"Third conditional sentences are used to talk about unreal past situations."' in prompt
+    assert 'Good EXAMPLE:' in prompt
+    assert '"If I had known about the meeting, I would have joined you."' in prompt
+    assert "Exactly one natural, real sentence that USES the construction" in prompt
 
 
 def test_sentence_analysis_prompt_keeps_example_but_extracts_short_target():
@@ -35,10 +40,11 @@ def test_sentence_analysis_prompt_keeps_example_but_extracts_short_target():
     prompt = build_grammar_analysis_prompt(sentence, "English", "Polish")
 
     assert sentence in prompt
-    assert "short learner-facing grammar label" in prompt
-    assert "compact pattern/formula" in prompt
+    assert "TARGET = short name of the grammar construction." in prompt
+    assert "compact grammatical pattern/formula" in prompt
     assert "Explanation language: Polish" in prompt
-    assert '"context_example": "If I had known, I would have called you."' in prompt
+    assert '"example": "If I had known, I would have called you."' in prompt
+    assert "Preserve the source sentence exactly as EXAMPLE" in prompt
 
 
 def test_smart_grammar_prompt_normalizes_long_rules_to_short_targets():

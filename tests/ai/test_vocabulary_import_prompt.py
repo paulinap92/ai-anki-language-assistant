@@ -27,21 +27,23 @@ def _prompt(mode: str = "Vocabulary") -> str:
     )
 
 
-def test_vocabulary_prompt_restores_controlled_recall() -> None:
+def test_vocabulary_prompt_uses_high_recall_with_review_metadata() -> None:
     prompt = _prompt()
 
-    assert "controlled recall, not runaway word mining" in prompt
-    assert "keep reading-text mining minimal and selective" in prompt
-    assert "Extract useful reusable collocations and expressions" in prompt
-    assert "If the source is mostly continuous prose" in prompt
-    assert "prefer quality over quantity" in prompt
+    assert "HIGH-RECALL candidate extraction, not ranking" in prompt
+    assert "scan sentence by sentence from the beginning to the end of the source" in prompt
+    assert "phrasal verbs, idioms, collocations" in prompt
+    assert "For continuous prose" in prompt
+    assert "Ranking happens later in the UI" in prompt
+    assert "Omit only obvious basic/function vocabulary" in prompt
 
 
-def test_vocabulary_prompt_does_not_request_exhaustive_prose_mining() -> None:
+def test_vocabulary_prompt_scans_all_prose_without_arbitrary_cutoff() -> None:
     prompt = _prompt()
 
-    assert "scan the ENTIRE remaining document from beginning to end" not in prompt
-    assert "Continue through ALL other content-bearing sections" not in prompt
+    assert "First identify candidates exhaustively across the ENTIRE source" in prompt
+    assert "Never stop early because enough candidates have already been found" in prompt
+    assert "Do NOT choose an arbitrary top-N subset" in prompt
 
 
 def test_vocabulary_modes_keep_their_existing_type_contracts() -> None:
