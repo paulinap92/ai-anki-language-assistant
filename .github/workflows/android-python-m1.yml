@@ -42,8 +42,13 @@ jobs:
           if [ "${{ matrix.mode }}" = full ]; then python -m pip install 'pydantic>=2.7,<3'; fi
           cd app/build/staged-python
           python -m pytest -q -p no:cacheprovider m1_regression
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          command -v sdkmanager
+          sdkmanager --version
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build APK and instrumentation tests
         working-directory: mobile-python-m1
         run: gradle --no-daemon -PfullEngine=${{ matrix.mode == 'full' }} :app:assembleDebug :app:assembleDebugAndroidTest
