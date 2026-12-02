@@ -1,0 +1,85 @@
+name: Android Python M1 offline regression
+on:
+  pull_request:
+    paths:
+      - 'mobile-python-m1/**'
+      - '.github/workflows/android-python-m1.yml'
+      - 'src/**'
+      - 'tests/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Python M1 - ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [pure, full]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Stage exact original code and tests
+        working-directory: mobile-python-m1
+        run: python stage_engine.py --mode "${{ matrix.mode }}"
+      - name: Host baseline on same staged source
+        working-directory: mobile-python-m1
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+        run: |
+          python -m pip install pytest==8.4.2
+          if [ "${{ matrix.mode }}" = full ]; then python -m pip install 'pydantic==2.14.3' 'pydantic-core==2.50.4'; fi
+          cd app/build/staged-python
+          python -m pytest -q -p no:cacheprovider m1_regression
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Install Android SDK
+        run: |
+          command -v sdkmanager
+          sdkmanager --version
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Fetch pinned Android pydantic-core wheels
+        if: matrix.mode == 'full'
+        working-directory: mobile-python-m1
+        run: python fetch_android_wheels.py
+      - name: Build APK and instrumentation tests
+        working-directory: mobile-python-m1
+        run: gradle --no-daemon -PfullEngine=${{ matrix.mode == 'full' }} :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run original tests inside Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          working-directory: mobile-python-m1
+          script: gradle --no-daemon -PfullEngine=${{ matrix.mode == 'full' }} :app:connectedDebugAndroidTest
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-m1-${{ matrix.mode }}
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            mobile-python-m1/app/build/staged-python/m1_manifest.json
+            mobile-python-m1/wheelhouse/wheel_manifest.json
+            mobile-python-m1/app/build/outputs/apk/debug/*.apk
+            mobile-python-m1/app/build/outputs/androidTest-results/**
