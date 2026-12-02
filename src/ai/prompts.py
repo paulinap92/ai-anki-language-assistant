@@ -584,6 +584,9 @@ EXAMPLE
 Exactly one natural, real sentence that USES the construction.
 A sentence that merely describes the rule is NOT an example.
 
+If the input is a grammar target | source sentence pair, use the left side as the structure/pattern clue and preserve the source sentence exactly as EXAMPLE. Do not copy the target or delimiter into EXAMPLE. If the supplied sentence cannot demonstrate the requested construction, do not claim that it does.
+If no source sentence is provided, create a natural example sentence using the grammar item. Vary concrete nouns, situations and vocabulary across items when source context allows; do not overuse one noun such as "ensayo".
+
 EXPLANATION
 A concise learner-friendly explanation written in {effective_explanation_language}.
 

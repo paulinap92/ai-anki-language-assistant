@@ -11,8 +11,9 @@ def test_batch_grammar_prompt_contains_structure_and_topic_variety_rules():
 
     assert "aunque + subjuntivo" in prompt
     assert "Target language: Spanish" in prompt
-    assert "Do not overuse one noun such as \"ensayo\"" in prompt
-    assert "otherwise a natural example sentence using the grammar item" in prompt
+    assert "do not overuse one noun such as \"ensayo\"" in prompt
+    assert "create a natural example sentence using the grammar item" in prompt
+    assert "Vary concrete nouns, situations and vocabulary" in prompt
 
 
 def test_batch_grammar_model_accepts_prompt_schema_shape():
@@ -57,5 +58,6 @@ def test_batch_grammar_prompt_keeps_sentence_field_audio_ready_for_target_senten
     )
 
     assert "grammar target | source sentence" in prompt
-    assert "put ONLY the source sentence" in prompt
+    assert "preserve the source sentence exactly as EXAMPLE" in prompt
+    assert "Do not copy the target or delimiter into EXAMPLE" in prompt
     assert "use the left side as the structure/pattern clue" in prompt
