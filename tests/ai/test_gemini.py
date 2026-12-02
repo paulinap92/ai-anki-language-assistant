@@ -76,6 +76,7 @@ def test_generate_text_returns_response_text(
     # ARRANGE
     # Tworzymy udawaną odpowiedź Gemini.
     fake_response = Mock()
+    fake_response.usage_metadata = None
 
     # Udajemy, że Gemini zwróciło tekst:
     fake_response.text = "Generated response"
@@ -108,7 +109,9 @@ def test_generate_text_calls_gemini_with_model_and_prompt(
     # ARRANGE
     # Tworzymy udawaną odpowiedź.
     fake_response = Mock()
+    fake_response.usage_metadata = None
     fake_response.text = "Generated response"
+    fake_response.usage_metadata = Mock(prompt_token_count=11, candidates_token_count=7, total_token_count=18)
 
     # Ustawiamy, co ma zwrócić generate_content.
     mock_genai_client.models.generate_content.return_value = fake_response
@@ -126,6 +129,7 @@ def test_generate_text_calls_gemini_with_model_and_prompt(
         model="gemini-test-model",
         contents="Test prompt",
     )
+    assert gemini_client._last_usage_metadata == {"input_tokens": 11, "output_tokens": 7, "total_tokens": 18}
 
 
 def test_generate_text_returns_empty_string_when_response_has_no_text(
@@ -137,6 +141,7 @@ def test_generate_text_returns_empty_string_when_response_has_no_text(
     # ARRANGE
     # Tworzymy odpowiedź bez tekstu.
     fake_response = Mock()
+    fake_response.usage_metadata = None
     fake_response.text = None
 
     # Ustawiamy tę odpowiedź jako wynik generate_content.
@@ -182,6 +187,9 @@ def test_generate_card_uses_prompt_generator_and_parser(
     fake_card = Mock()
     fake_card.is_valid = True
     fake_card.word_or_phrase = "thorough"
+    fake_card.quality_warnings = []
+    validator = Mock(return_value=["fixture warning"])
+    monkeypatch.setattr("src.ai.providers.gemini.validate_vocabulary_card", validator)
 
     # Udajemy parser.
     #
@@ -217,6 +225,7 @@ def test_generate_card_uses_prompt_generator_and_parser(
     result = gemini_client.generate_card(
         word_or_phrase="thorough",
         target_language="English",
+        explanation_language="Polish",
     )
 
     # ASSERT 1
@@ -230,6 +239,7 @@ def test_generate_card_uses_prompt_generator_and_parser(
         "thorough",
         "English",
         "Polish",
+        "",
     )
 
     # ASSERT 3
@@ -237,7 +247,10 @@ def test_generate_card_uses_prompt_generator_and_parser(
     # został przekazany do _generate_text.
     fake_generate_text.assert_called_once_with(
         "Vocabulary prompt",
+        workflow="card",
     )
+    validator.assert_called_once_with(fake_card, expected_input="thorough", expected_target_language="English", expected_explanation_language="Polish", topic_context="")
+    assert fake_card.quality_warnings == ["fixture warning"]
 
     # ASSERT 4
     # Sprawdzamy, czy tekst z Gemini
@@ -307,12 +320,14 @@ def test_start_conversation_uses_prompt_generator_and_parser(
     fake_prompt_builder.assert_called_once_with(
         "daily life",
         "English",
+        "",
     )
 
     # ASSERT 3
     # _generate_text powinno dostać prompt.
     fake_generate_text.assert_called_once_with(
         "Conversation start prompt",
+        workflow="card",
     )
 
     # ASSERT 4
@@ -375,6 +390,7 @@ def test_review_conversation_answer_uses_prompt_generator_and_parser(
         answer="I went to Tenerife.",
         target_language="English",
         improvement_level="Natural B1/B2",
+        feedback_language="Polish",
     )
 
     # ASSERT 1
@@ -389,12 +405,16 @@ def test_review_conversation_answer_uses_prompt_generator_and_parser(
         "I went to Tenerife.",
         "English",
         "Natural B1/B2",
+        "Polish",
+        "",
+        "",
     )
 
     # ASSERT 3
     # _generate_text powinno dostać gotowy prompt.
     fake_generate_text.assert_called_once_with(
         "Conversation feedback prompt",
+        workflow="review",
     )
 
     # ASSERT 4
