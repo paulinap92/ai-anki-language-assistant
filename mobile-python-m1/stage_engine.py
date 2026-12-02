@@ -96,7 +96,7 @@ def stage(mode):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
         hashes[rel] = {"output": str(output), "sha256": hashlib.sha256(data).hexdigest()}
-    for rel in PURE + (FULL if mode in ("full", "m2", "m3") else ()) + (M2 if mode in ("m2", "m3") else ()) + (M3 if mode == "m3" else ()):
+    for rel in PURE + (FULL if mode in ("full", "m2", "m3", "m4") else ()) + (M2 if mode in ("m2", "m3", "m4") else ()) + (M3 if mode in ("m3", "m4") else ()):
         path = REPO / rel
         if path.is_dir():
             for child in sorted(path.rglob("*.py")):
@@ -104,10 +104,22 @@ def stage(mode):
                 copy(relative, relative)
         else:
             copy(rel, rel)
+    if mode == "m4":
+        shutil.copytree(HERE / "m2_bridge", DEST / "m2_bridge")
+    else:
+        stage_tests(mode, copy)
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    manifest = {"mode": mode, "git_commit": commit, "files": hashes}
+    (DEST / "m1_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    print(f"Staged {len(hashes)} original files ({mode}) from {commit}")
+    return manifest
+
+
+def stage_tests(mode, copy):
     test_dir = DEST / "m1_regression"
     test_dir.mkdir()
     (test_dir / "__init__.py").write_text("", encoding="utf-8")
-    for rel in PURE_TESTS + (FULL_TESTS if mode in ("full", "m2", "m3") else ()) + (M2_TESTS if mode in ("m2", "m3") else ()) + (M3_TESTS if mode == "m3" else ()):
+    for rel in PURE_TESTS + (FULL_TESTS if mode in ("full", "m2", "m3", "m4") else ()) + (M2_TESTS if mode in ("m2", "m3") else ()) + (M3_TESTS if mode == "m3" else ()):
         # M2 includes practice/test_service.py and speech/test_service.py.
         # Preserve source bytes and give staged modules unique pytest names.
         # Keep the already validated M1 modes unchanged.
@@ -131,13 +143,8 @@ def stage(mode):
             if dest.exists():
                 raise ValueError(f"Duplicate M3 regression filename: {path.name}")
             shutil.copyfile(path, dest)
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
-    manifest = {"mode": mode, "git_commit": commit, "files": hashes}
-    (DEST / "m1_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(f"Staged {len(hashes)} original files ({mode}) from {commit}")
-    return manifest
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("pure", "full", "m2", "m3"), required=True)
+    parser.add_argument("--mode", choices=("pure", "full", "m2", "m3", "m4"), required=True)
     stage(parser.parse_args().mode)

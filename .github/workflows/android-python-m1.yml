@@ -1,4 +1,4 @@
-name: Android Python M3A offline regression
+name: Android Python M4 regression and app smoke tests
 on:
   pull_request:
     paths:
@@ -11,13 +11,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: Python M3A - ${{ matrix.mode }}
+    name: Python M4 - ${{ matrix.mode }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        mode: [m3]
+        mode: [m3, m4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,6 +34,7 @@ jobs:
         working-directory: mobile-python-m1
         run: python stage_engine.py --mode "${{ matrix.mode }}"
       - name: Host baseline on same staged source
+        if: matrix.mode != 'm4'
         working-directory: mobile-python-m1
         env:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
@@ -59,7 +60,7 @@ jobs:
         working-directory: mobile-python-m1
         run: python fetch_android_wheels.py
       - name: Fetch pinned Android jiter wheels
-        if: matrix.mode == 'm3'
+        if: matrix.mode == 'm3' || matrix.mode == 'm4'
         working-directory: mobile-python-m1
         run: python fetch_jiter_wheels.py
       - name: Build APK and instrumentation tests
@@ -82,7 +83,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: python-m3-${{ matrix.mode }}
+          name: python-m4-${{ matrix.mode }}
           if-no-files-found: warn
           retention-days: 7
           path: |
