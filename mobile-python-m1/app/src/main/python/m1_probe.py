@@ -50,6 +50,13 @@ def run(expected_mode):
         "commit": manifest["git_commit"], "verified_original_files": verified,
         "exit_code": int(code), **count, "output": capture.getvalue(),
     }
+    if expected_mode == "full":
+        import pydantic
+        import pydantic_core
+        report["pydantic_version"] = pydantic.__version__
+        report["pydantic_core_version"] = pydantic_core.__version__
+        if (pydantic.__version__, pydantic_core.__version__) != ("2.14.3", "2.50.4"):
+            raise RuntimeError("Unexpected Pydantic dependency versions")
     report["ok"] = (int(code) == 0 and count["collected"] > 0
                     and count["passed"] == count["collected"]
                     and count["failed"] == count["skipped"] == 0)

@@ -36,7 +36,10 @@ chaquopy {
         pip {
             install("pytest==8.4.2")
             if (fullEngine) {
-                install("pydantic>=2.7,<3")
+                // Only pydantic-core wheels are fetched from Flet, in an isolated step.
+                options("--find-links", file("$rootDir/wheelhouse").absolutePath)
+                install("pydantic==2.14.3")
+                install("pydantic-core==2.50.4")
             }
         }
         extractPackages("m1_regression")

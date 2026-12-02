@@ -18,6 +18,7 @@ Install Python 3.13, JDK 17, Android SDK 35, Gradle 8.9. From this directory:
 Then:
 
     python stage_engine.py --mode full
+    python fetch_android_wheels.py
     gradle -PfullEngine=true :app:assembleDebug
     gradle -PfullEngine=true :app:connectedDebugAndroidTest
 
@@ -30,5 +31,8 @@ For device-only smoke testing install app/build/outputs/apk/debug/app-debug.apk 
 - Exercise parity: run the existing full regression suite and cover new adapters.
 - Only then build mobile workflow UI, including exercises, queue, conversation, import and repair. Keep single-provider BYOK and no service infrastructure.
 
+## Native dependency experiment
+The previous run passed the pure Python Android test but could not resolve pydantic-core for CPython 3.13. This experiment retains Python 3.13 and pins Pydantic 2.14.3 / pydantic-core 2.50.4. The Flet project publishes Android API 24 wheels for both arm64-v8a and x86_64 at https://pypi.flet.dev/pydantic-core/. Only those exact native packages are fetched from that index, with no dependencies; all other dependencies still use the normal package sources. The fetched wheel names and hashes are recorded. These third-party wheels are not yet proven compatible with Chaquopy, and recorded hashes are not independently authenticated; this is an offline diagnostic only, not a production dependency approval. The existing host and Android regression gates must pass with the pinned versions.
+
 ## Status
-Code prepared; CI and physical device checks pending. No claim of passing M1 until both gates produce actual results. Chaquopy 17.2, Python 3.13, Android Gradle Plugin 8.7.3 chosen for this experiment. Docs: https://chaquo.com/chaquopy/doc/current/android.html
+Pure Python Android regression passed in run 46868378095; full-engine gate is blocked pending this new test; physical device checks pending. No claim of passing M1 until both gates produce actual results. Chaquopy 17.2, Python 3.13, Android Gradle Plugin 8.7.3 chosen for this experiment. Docs: https://chaquo.com/chaquopy/doc/current/android.html

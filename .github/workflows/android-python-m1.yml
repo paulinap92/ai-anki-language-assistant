@@ -39,7 +39,7 @@ jobs:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
         run: |
           python -m pip install pytest==8.4.2
-          if [ "${{ matrix.mode }}" = full ]; then python -m pip install 'pydantic>=2.7,<3'; fi
+          if [ "${{ matrix.mode }}" = full ]; then python -m pip install 'pydantic==2.14.3' 'pydantic-core==2.50.4'; fi
           cd app/build/staged-python
           python -m pytest -q -p no:cacheprovider m1_regression
       - name: Set up Android SDK command-line tools
@@ -51,6 +51,10 @@ jobs:
           command -v sdkmanager
           sdkmanager --version
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Fetch pinned Android pydantic-core wheels
+        if: matrix.mode == 'full'
+        working-directory: mobile-python-m1
+        run: python fetch_android_wheels.py
       - name: Build APK and instrumentation tests
         working-directory: mobile-python-m1
         run: gradle --no-daemon -PfullEngine=${{ matrix.mode == 'full' }} :app:assembleDebug :app:assembleDebugAndroidTest
@@ -76,5 +80,6 @@ jobs:
           retention-days: 7
           path: |
             mobile-python-m1/app/build/staged-python/m1_manifest.json
+            mobile-python-m1/wheelhouse/wheel_manifest.json
             mobile-python-m1/app/build/outputs/apk/debug/*.apk
             mobile-python-m1/app/build/outputs/androidTest-results/**
