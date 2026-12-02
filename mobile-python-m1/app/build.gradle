@@ -11,9 +11,9 @@ def staged = file("$buildDir/staged-python")
 if (!new File(staged, "m1_manifest.json").isFile()) {
     throw new GradleException("Run python stage_engine.py --mode pure (or full) from mobile-python-m1 first.")
 }
-def manifest = new groovy.json.JsonSlurper().parse(new File(staged, "m1_manifest.json"))
-if (manifest.mode != engineMode) {
-    throw new GradleException("Staged Python mode does not match -PfullEngine.")
+def stagingManifest = new groovy.json.JsonSlurper().parse(new File(staged, "m1_manifest.json"))
+if (stagingManifest.mode != engineMode) {
+    throw new GradleException("Staged Python mode does not match the requested engine mode.")
 }
 android {
     namespace 'es.everydayautomated.languageassistant.m1'
