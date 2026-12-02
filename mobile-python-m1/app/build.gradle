@@ -4,7 +4,7 @@ plugins {
 }
 def fullEngine = providers.gradleProperty("fullEngine").orElse("false").get().toBoolean()
 def engineMode = providers.gradleProperty("engineMode").orElse(fullEngine ? "full" : "pure").get()
-if (!(engineMode in ["pure", "full", "m2"])) throw new GradleException("Invalid engine mode")
+if (!(engineMode in ["pure", "full", "m2", "m3"])) throw new GradleException("Invalid engine mode")
 fullEngine = engineMode != "pure"
 def staged = file("$buildDir/staged-python")
 if (!new File(staged, "m1_manifest.json").isFile()) {
@@ -43,15 +43,20 @@ chaquopy {
                 options("--find-links", file("$rootDir/wheelhouse").absolutePath)
                 install("pydantic==2.14.3")
                 install("pydantic-core==2.50.4")
-                if (engineMode == "m2") {
+                if (engineMode in ["m2", "m3"]) {
                     install("requests==2.32.5")
                     install("python-dotenv==1.1.1")
                     install("pypdf==6.1.1")
                 }
+                if (engineMode == "m3") {
+                    install("google-genai==3.6.1")
+                    install("openai==3.62.0")
+                    install("jiter==0.19.0")
+                }
             }
         }
         extractPackages("m1_regression")
-        if (engineMode == "m2") { extractPackages("m2_bridge") }
+        if (engineMode in ["m2", "m3"]) { extractPackages("m2_bridge") }
         pyc { src = false }
     }
     sourceSets {

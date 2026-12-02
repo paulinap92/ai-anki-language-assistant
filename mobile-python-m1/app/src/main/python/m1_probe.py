@@ -50,13 +50,16 @@ def run(expected_mode):
         "commit": manifest["git_commit"], "verified_original_files": verified,
         "exit_code": int(code), **count, "output": capture.getvalue(),
     }
-    if expected_mode in ("full", "m2"):
+    if expected_mode in ("full", "m2", "m3"):
         import pydantic
         import pydantic_core
         report["pydantic_version"] = pydantic.__version__
         report["pydantic_core_version"] = pydantic_core.__version__
         if (pydantic.__version__, pydantic_core.__version__) != ("2.14.3", "2.50.4"):
             raise RuntimeError("Unexpected Pydantic dependency versions")
+    if expected_mode == "m3":
+        from importlib.metadata import version
+        report["sdk_versions"] = {name: version(name) for name in ("openai", "google-genai", "jiter")}
     report["ok"] = (int(code) == 0 and count["collected"] > 0
                     and count["passed"] == count["collected"]
                     and count["failed"] == count["skipped"] == 0)
