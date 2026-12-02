@@ -50,7 +50,7 @@ def run(expected_mode):
         "commit": manifest["git_commit"], "verified_original_files": verified,
         "exit_code": int(code), **count, "output": capture.getvalue(),
     }
-    if expected_mode == "full":
+    if expected_mode in ("full", "m2"):
         import pydantic
         import pydantic_core
         report["pydantic_version"] = pydantic.__version__
