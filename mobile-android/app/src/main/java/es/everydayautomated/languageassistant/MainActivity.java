@@ -31,7 +31,8 @@ public class MainActivity extends Activity {
     private Uri selectedUri;
     private JSONArray queue=new JSONArray();
     private JSONObject exercise;
-    private String exerciseKind="", conversation="";
+    private String exerciseKind="", conversation="", cardSeed="";
+    private boolean foreground;
     private EditText conversationInput;
     private MediaRecorder recorder;
     private File recording;
@@ -76,6 +77,8 @@ public class MainActivity extends Activity {
         status=text("",13);status.setPadding(dp(16),0,dp(16),0);root.addView(status);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(10),dp(16),dp(24));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
+        root.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();});
+        root.requestApplyInsets();
     }
     private void show(String name){
         if(busy||recorder!=null)return;
@@ -130,7 +133,7 @@ public class MainActivity extends Activity {
     private void cards(){
         heading("Create a flashcard");
         Spinner type=choices("Card type",new String[]{"Vocabulary","Grammar"},"Vocabulary");
-        EditText target=field("Word, expression or grammar topic","",true);
+        EditText target=field("Word, expression or grammar topic",cardSeed,true);cardSeed="";
         btn(body,"Generate draft",()->{
             String input=str(target), kind=choice(type), p=profile();if(input.isEmpty()){message("Enter a target first.");return;}
             run("Generating",()->Learning.validateCard(client().json(Learning.cardPrompt(p,kind,input)),input),card->review(card,-1));
@@ -238,7 +241,7 @@ public class MainActivity extends Activity {
         });
         btn(body,"Reveal reference answer",()->feedback.setText(current.optString("answer")+"\n"+current.optString("explanation")));
         btn(body,"Create a card from this exercise",()->{
-            if(!busy)show("Flashcards");
+            if(!busy){cardSeed=current.optString("answer");show("Flashcards");}
         });
         btn(body,"New exercise",()->show("Exercises"));
     }
@@ -290,6 +293,7 @@ public class MainActivity extends Activity {
         if(sentence.trim().isEmpty()){message("No text to read.");return;}
         stopAudio();
         run("Generating AI audio",()->client().speech(sentence),wav->{
+            if(!foreground)return;
             try{
                 audioFile=File.createTempFile("speech-",".wav",getCacheDir());
                 try(FileOutputStream out=new FileOutputStream(audioFile)){out.write(wav);}
@@ -298,6 +302,7 @@ public class MainActivity extends Activity {
         });
     }
     private void stopAudio(){if(player!=null){player.release();player=null;}if(audioFile!=null){audioFile.delete();audioFile=null;}}
-    @Override protected void onStop(){super.onStop();cancelRecording();stopAudio();}
+    @Override protected void onStart(){super.onStart();foreground=true;}
+    @Override protected void onStop(){foreground=false;super.onStop();cancelRecording();stopAudio();}
     @Override protected void onDestroy(){cancelRecording();stopAudio();executor.shutdownNow();super.onDestroy();}
 }
