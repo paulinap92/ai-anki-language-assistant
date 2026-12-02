@@ -97,7 +97,12 @@ def stage(mode):
     test_dir.mkdir()
     (test_dir / "__init__.py").write_text("", encoding="utf-8")
     for rel in PURE_TESTS + (FULL_TESTS if mode in ("full", "m2") else ()) + (M2_TESTS if mode == "m2" else ()):
-        name = Path(rel).name
+        # M2 includes practice/test_service.py and speech/test_service.py.
+        # Preserve source bytes and give staged modules unique pytest names.
+        # Keep the already validated M1 modes unchanged.
+        test_path = Path(rel)
+        name = (f"test_{test_path.parent.name}_{test_path.stem.removeprefix('test_')}.py"
+                if mode == "m2" else test_path.name)
         output = "m1_regression/" + name
         if (DEST / output).exists():
             raise ValueError(f"Duplicate regression filename: {name}")
@@ -105,7 +110,10 @@ def stage(mode):
     if mode == "m2":
         shutil.copytree(HERE / "m2_bridge", DEST / "m2_bridge")
         for path in (HERE / "m2_tests").glob("*.py"):
-            shutil.copyfile(path, test_dir / path.name)
+            dest = test_dir / path.name
+            if dest.exists():
+                raise ValueError(f"Duplicate M2 bridge test filename: {path.name}")
+            shutil.copyfile(path, dest)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     manifest = {"mode": mode, "git_commit": commit, "files": hashes}
     (DEST / "m1_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
