@@ -75,7 +75,7 @@ public class LearningActivity extends Activity {
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
-        show("Home");
+        show(getIntent().hasExtra("anki_deck_id")?"Practice":"Home");
     }
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
     private void heading(String text) {
@@ -207,7 +207,8 @@ public class LearningActivity extends Activity {
     }
     private void showPractice() {
         heading("Practice");
-        text("Use approved cards in your learning language. Listening uses your selected AI provider; other modes are local.");
+        long deckId=getIntent().getLongExtra("anki_deck_id",-1L);
+        text(deckId>=0?"AnkiDroid deck: "+getIntent().getStringExtra("anki_deck_name")+" · read-only. Practice supports AI Vocabulary/Grammar Light Card note types.":"Use approved local cards in your learning language. Listening uses your selected AI provider; other modes are local.");
         Spinner modes=new Spinner(this);
         modes.setTag("practice_mode");
         modes.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
@@ -215,7 +216,10 @@ public class LearningActivity extends Activity {
         body.addView(modes);
         action("New exercise session","start_exercises",()->{
             String mode=new String[]{"choice","typing","translation","grammar","listening","mixed"}[modes.getSelectedItemPosition()];
-            task("Preparing questions…",()->module("m2_bridge.practice_runtime").callAttr("build",folder,language(),mode).toString(),
+            task("Preparing questions…",()->{
+                String external=deckId>=0?new AnkiReader(this).readDeck(deckId):"";
+                return module("m2_bridge.practice_runtime").callAttr("build",folder,language(),mode, (Object)null,20,external).toString();
+            },
                 value->{questions=new JSONArray(value);questionIndex=0;correct=0;mistakes.clear();renderQuestion();});
         });
     }

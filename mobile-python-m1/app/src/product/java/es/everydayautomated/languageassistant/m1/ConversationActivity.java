@@ -45,6 +45,7 @@ public class ConversationActivity extends Activity {
         addText("Use your selected provider. Start, review, transcribe and listen are explicit API actions; they may incur charges.",14);
         topic=new EditText(this);topic.setHint("Topic");topic.setText("Everyday life");topic.setTag("talk_topic");content.addView(topic);
         cards=new CheckBox(this);cards.setText("Use my approved local cards");content.addView(cards);
+        if(getIntent().hasExtra("anki_deck_id")){cards.setChecked(true);cards.setEnabled(false);cards.setText("Use AnkiDroid deck: "+getIntent().getStringExtra("anki_deck_name"));addText("Up to 15 selected deck notes are included as context in your explicit AI request.",14);}
         button("Start conversation (API)","talk_start",this::start);
         status=addText("",14);status.setTag("talk_status");
         question=addText("Start a conversation first.",20);question.setTag("talk_question");
@@ -89,7 +90,11 @@ public class ConversationActivity extends Activity {
     private void start(){
         String value=topic.getText().toString().trim();boolean useCards=cards.isChecked();
         if(value.isEmpty()||value.length()>500){status.setText("Enter a topic.");return;}
-        api("Starting…",(py,c,k)->py.callAttr("start",c,k,value,language(),getFilesDir().getAbsolutePath(),useCards).toString(),
+        api("Starting…",(py,c,k)->{
+            long deck=getIntent().getLongExtra("anki_deck_id",-1L);
+            String external=deck>=0?new AnkiReader(this).readDeck(deck):"";
+            return py.callAttr("start",c,k,value,language(),getFilesDir().getAbsolutePath(),useCards,external).toString();
+        },
             output->{state=output;question.setText(new JSONObject(state).getString("question"));answer.setText("");feedback.setText("");suggestions.removeAllViews();});
     }
     private void review(){

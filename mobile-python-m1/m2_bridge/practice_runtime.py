@@ -18,10 +18,11 @@ def check_answer(answer, expected):
     return _normalize(answer) == _normalize(expected)
 
 
-def build(directory, language, mode, seed=None, limit=20):
+def build(directory, language, mode, seed=None, limit=20, external_notes_json=""):
+    from .anki_runtime import normalize_notes
     if mode not in MODES or not 1 <= int(limit) <= 50:
         raise ValueError("Invalid practice configuration")
-    notes = [n for n in json.loads(list_cards(directory))
+    notes = normalize_notes(external_notes_json, language) if external_notes_json else [n for n in json.loads(list_cards(directory))
              if n.get("card", {}).get("target_language", "").casefold() == language.casefold()]
     items = PracticeService.from_anki_cards(notes)
     by_id = {n["note"]: n["card"] for n in notes}

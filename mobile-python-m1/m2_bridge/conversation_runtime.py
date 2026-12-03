@@ -17,14 +17,20 @@ def _dump(value):
     return json.dumps(value, ensure_ascii=False)
 
 
-def start(config_json, key, topic, language, directory, from_cards=False):
+def start(config_json, key, topic, language, directory, from_cards=False, external_notes_json=""):
     if not topic.strip() or len(topic) > 500:
         raise ValueError("Invalid topic")
     context, targets = "", []
-    if from_cards:
+    if external_notes_json:
+        from .anki_runtime import conversation_material
+        rows, targets, _ = conversation_material(external_notes_json, language)
+        if not rows:
+            raise ValueError("No compatible cards in selected deck")
+        context = "\n".join(rows)[:12000]
+    elif from_cards:
         notes = json.loads(list_cards(directory))
         notes = [note for note in notes if note.get("card", {}).get("target_language", "").casefold() == language.casefold()]
-        material = [{"model": note["modelName"], "fields": note["fields"]} for note in notes]
+        material = [{"model": note["modelName"], "fields": {k: v.get("value", "") for k, v in note["fields"].items()}} for note in notes]
         rows, targets, _ = build_anki_note_conversation_material(material, limit=15)
         if not rows:
             raise ValueError("Approve cards in the selected learning language first")

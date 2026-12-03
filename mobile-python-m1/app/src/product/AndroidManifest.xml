@@ -1,10 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE"/>
+    <queries><provider android:authorities="com.ichi2.anki.flashcards"/></queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application android:label="Language Assistant"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name="es.everydayautomated.languageassistant.m1.AnkiActivity" android:exported="false"/>
         <activity android:name="es.everydayautomated.languageassistant.m1.BatchActivity" android:exported="false"/>
         <activity android:name="es.everydayautomated.languageassistant.m1.ConversationActivity" android:exported="false" android:configChanges="orientation|screenSize"/>
         <activity android:name="es.everydayautomated.languageassistant.m1.LearningActivity" android:exported="false"/>
