@@ -17,11 +17,11 @@ final class AnkiReader {
     AnkiReader(Context context){this.context=context.getApplicationContext();}
     static boolean available(Context c){return c.getPackageManager().resolveContentProvider(AUTHORITY,0)!=null;}
     static boolean permitted(Context c){return c.checkSelfPermission(PERMISSION)==PackageManager.PERMISSION_GRANTED;}
-    private void requireAccess(){
+    void requireAccess(){
         if(!available(context))throw new IllegalStateException("AnkiDroid provider unavailable");
         if(!permitted(context))throw new SecurityException("AnkiDroid permission required");
     }
-    private Cursor query(String path,String[] projection,String selection){
+    Cursor query(String path,String[] projection,String selection){
         requireAccess();
         Cursor c=context.getContentResolver().query(Uri.parse("content://"+AUTHORITY+"/"+path),projection,selection,null,null);
         if(c==null)throw new IllegalStateException("AnkiDroid returned no cursor");
@@ -53,19 +53,32 @@ final class AnkiReader {
         Deck selected=null;
         for(Deck d:decks())if(d.id==deckId){selected=d;break;}
         if(selected==null)throw new IllegalStateException("Deck no longer exists");
+        return readNotes(deckSearch(selected.name), false);
+    }
+    String readSupportedCollection() throws Exception {return readNotes(null,true);}
+    String modelSchemas() throws Exception {
+        JSONArray result=new JSONArray();
+        try(Cursor c=query("models",new String[]{"_id","name","field_names"},null)){
+            int id=c.getColumnIndexOrThrow("_id"),name=c.getColumnIndexOrThrow("name"),fields=c.getColumnIndexOrThrow("field_names");
+            while(c.moveToNext())result.put(new JSONObject().put("id",c.getLong(id)).put("name",c.getString(name)).put("fields",new JSONArray(Arrays.asList(c.getString(fields).split("\u001f",-1)))));
+        }
+        return result.toString();
+    }
+    private String readNotes(String search,boolean supportedOnly)throws Exception{
         Map<Long,Model> models=new HashMap<>();
         try(Cursor c=query("models",new String[]{"_id","name","field_names"},null)){
             int id=c.getColumnIndexOrThrow("_id"),name=c.getColumnIndexOrThrow("name"),fields=c.getColumnIndexOrThrow("field_names");
             while(c.moveToNext())models.put(c.getLong(id),new Model(c.getString(name),c.getString(fields).split("\u001f",-1)));
         }
         JSONArray result=new JSONArray();
-        try(Cursor c=query("notes",new String[]{"_id","mid","flds"},deckSearch(selected.name))){
+        try(Cursor c=query("notes",new String[]{"_id","mid","flds"},search)){
             int id=c.getColumnIndexOrThrow("_id"),mid=c.getColumnIndexOrThrow("mid"),flds=c.getColumnIndexOrThrow("flds");
             while(c.moveToNext()){
                 Model model=models.get(c.getLong(mid));
-                if(model==null)continue;
+                if(model==null){if(supportedOnly)throw new IllegalStateException("Unknown note type during duplicate scan");continue;}
+                if(supportedOnly&&!model.name.equals("AI Vocabulary Light Card")&&!model.name.equals("AI Grammar Light Card"))continue;
                 String[] values=c.getString(flds).split("\u001f",-1);
-                if(values.length!=model.fields.length)continue;
+                if(values.length!=model.fields.length){if(supportedOnly)throw new IllegalStateException("Invalid note fields during duplicate scan");continue;}
                 JSONObject fields=new JSONObject();
                 for(int i=0;i<values.length;i++)fields.put(model.fields[i],new JSONObject().put("value",values[i]));
                 result.put(new JSONObject().put("note",c.getLong(id)).put("modelName",model.name).put("fields",fields));

@@ -7,6 +7,7 @@
     <application android:label="Language Assistant"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name="es.everydayautomated.languageassistant.m1.AnkiExportActivity" android:exported="false"/>
         <activity android:name="es.everydayautomated.languageassistant.m1.AnkiActivity" android:exported="false"/>
         <activity android:name="es.everydayautomated.languageassistant.m1.BatchActivity" android:exported="false"/>
         <activity android:name="es.everydayautomated.languageassistant.m1.ConversationActivity" android:exported="false" android:configChanges="orientation|screenSize"/>

@@ -13,7 +13,7 @@ public class AnkiActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Spinner decks;
     private TextView status;
-    private Button practice,talk;
+    private Button practice,talk,export;
     private boolean loading;
 
     @Override public void onCreate(Bundle saved){
@@ -21,13 +21,15 @@ public class AnkiActivity extends Activity {
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(24,16,24,24);
         ScrollView scroll=new ScrollView(this);scroll.addView(body);setContentView(scroll);
         TextView title=new TextView(this);title.setText("AnkiDroid");title.setTextSize(24);body.addView(title);
-        TextView desc=new TextView(this);desc.setText("Read notes directly from your installed AnkiDroid. This version never changes Anki notes or scheduling. The Android permission also allows writes, but this integration uses read only.");body.addView(desc);
+        TextView desc=new TextView(this);desc.setText("Read notes directly from your installed AnkiDroid. Export only explicitly approved local cards after checking duplicate notes and confirming the destination. Existing notes are not edited.");body.addView(desc);
         status=new TextView(this);status.setTag("anki_status");body.addView(status);
         Button connect=new Button(this);connect.setText("Connect / refresh decks");connect.setTag("anki_connect");body.addView(connect);connect.setOnClickListener(v->connect());
         decks=new Spinner(this);decks.setTag("anki_decks");body.addView(decks);
         practice=new Button(this);practice.setText("Practice from selected deck");practice.setTag("anki_practice");body.addView(practice);
         talk=new Button(this);talk.setText("Conversation from selected deck");talk.setTag("anki_talk");body.addView(talk);
-        practice.setEnabled(false);talk.setEnabled(false);
+        export=new Button(this);export.setText("Export approved cards");export.setTag("anki_export");body.addView(export);
+        export.setOnClickListener(v->launch(AnkiExportActivity.class));
+        practice.setEnabled(false);talk.setEnabled(false);export.setEnabled(false);
         practice.setOnClickListener(v->launch(LearningActivity.class));talk.setOnClickListener(v->launch(ConversationActivity.class));
         status.setText("Press Connect to grant access and list decks.");
     }
@@ -38,7 +40,7 @@ public class AnkiActivity extends Activity {
         refresh();
     }
     private void refresh(){
-        loading=true;practice.setEnabled(false);talk.setEnabled(false);status.setText("Reading decks…");
+        loading=true;practice.setEnabled(false);talk.setEnabled(false);export.setEnabled(false);status.setText("Reading decks…");
         worker.submit(()->{
             List<AnkiReader.Deck> result=null;
             try{result=new AnkiReader(this).decks();}catch(Exception ignored){}
@@ -49,7 +51,7 @@ public class AnkiActivity extends Activity {
                 ArrayAdapter<AnkiReader.Deck> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,list);
                 adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);decks.setAdapter(adapter);
                 status.setText(list.size()+" decks. Choose the deck matching your learning language. Parent decks can include subdecks.");
-                practice.setEnabled(!list.isEmpty());talk.setEnabled(!list.isEmpty());
+                practice.setEnabled(!list.isEmpty());talk.setEnabled(!list.isEmpty());export.setEnabled(!list.isEmpty());
             });
         });
     }
