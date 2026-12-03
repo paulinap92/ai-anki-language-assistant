@@ -25,6 +25,8 @@ public class MobileActivity extends Activity {
     private SharedPreferences prefs;
     private boolean busy;
     private String pendingDraft;
+    private String importedSource = "";
+    private static final int STUDY_REQUEST = 411;
     private static final String[] MODEL_KEYS = {"text_model", "vision_model", "stt_model", "tts_model", "voice"};
     private static final String[] MODEL_LABELS = {"Text model", "Vision model", "Speech recognition model", "Speech synthesis model", "Voice"};
     private static final String[] GEMINI_DEFAULTS = {"gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.5-flash", "gemini-3.1-flash-tts-preview", "Kore"};
@@ -41,7 +43,7 @@ public class MobileActivity extends Activity {
         heading.setTextColor(Color.rgb(18,45,68)); root.addView(heading);
         nav = new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(nav);
-        for (String page : new String[]{"Create", "Drafts", "Settings"}) {
+        for (String page : new String[]{"Create", "Drafts", "Study", "Settings"}) {
             Button button = new Button(this); button.setText(page);
             button.setTag("nav_"+page);
             nav.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
@@ -49,6 +51,7 @@ public class MobileActivity extends Activity {
                 if (busy) return;
                 if ("Settings".equals(page)) settings();
                 else if ("Drafts".equals(page)) drafts();
+                else if ("Study".equals(page)) startActivityForResult(new android.content.Intent(this, LearningActivity.class), STUDY_REQUEST);
                 else create();
             });
         }
@@ -184,7 +187,8 @@ public class MobileActivity extends Activity {
         label("Create a flashcard");
         label("Choose a workflow. AI output is a draft requiring review.");
         Spinner mode = selector(new String[]{"Vocabulary","Provided example","Grammar"},"generation_mode");
-        EditText input = field("Word, expression or grammar target / target | sentence", "", true, "generation_input");
+        EditText input = field("Word, expression or grammar target / target | sentence", importedSource, true, "generation_input");
+        importedSource = "";
         EditText topic = field("Optional topic / context", "", false, "topic");
         TextView preview = text("No result yet.",16); preview.setTag("preview");
         Button generate = button("Generate (API)", "generate", () -> {
@@ -207,6 +211,12 @@ public class MobileActivity extends Activity {
             });
         });
         body.addView(preview);
+        button("Approve into local collection", "approve_generated", () -> {
+            if (pendingDraft==null) { status.setText("Generate and review a card first."); return; }
+            String raw=pendingDraft;
+            confirmApproval(() -> module(this,"m2_bridge.mobile_runtime").callAttr("approve_generated",directory(),raw).toString(),
+                value -> { pendingDraft=null; status.setText("Approved locally. Open Study → Cards or Practice."); });
+        });
         button("Save as local draft", "save_draft", () -> {
             if (pendingDraft==null) { status.setText("Generate a draft first."); return; }
             String raw = pendingDraft;
@@ -223,11 +233,27 @@ public class MobileActivity extends Activity {
                 JSONArray list = new JSONArray(output); StringBuilder sb = new StringBuilder();
                 for(int i=0;i<list.length();i++) {
                     JSONObject entry=list.getJSONObject(i);
-                    sb.append("DRAFT ").append(i+1).append(" · ").append(entry.getString("kind")).append("\n\n")
-                        .append(entry.getString("preview")).append("\n\n");
+                    String id=entry.getString("id");
+                    body.addView(text("DRAFT "+(i+1)+" · "+entry.getString("kind")+"\n\n"+entry.getString("preview"),16));
+                    button("Approve draft "+(i+1),"approve_draft_"+id,()->confirmApproval(
+                        ()->module(this,"m2_bridge.mobile_runtime").callAttr("approve_saved_draft",directory(),id).toString(),
+                        value->status.setText("Approved locally. Draft retained for review.")));
                 }
-                results.setText(list.length()==0 ? "No local drafts yet." : sb.toString());
+                results.setText(list.length()==0 ? "No local drafts yet." : list.length()+" saved drafts");
             });
+    }
+    private void confirmApproval(Task action, Result success) {
+        new android.app.AlertDialog.Builder(this).setTitle("Approve this card?")
+            .setMessage("Save to your local practice collection, not AnkiDroid.")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Approve",(d,w)->run("Approving locally…",action,success)).show();
+    }
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
+        super.onActivityResult(request,result,data);
+        if(request==STUDY_REQUEST && result==RESULT_OK && data!=null) {
+            String value=data.getStringExtra("imported_text");
+            if(value!=null && value.length()<=4000) { importedSource=value; create(); }
+        }
     }
     @Override protected void onDestroy() { worker.shutdown(); super.onDestroy(); }
 }

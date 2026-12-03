@@ -40,6 +40,8 @@ public class MobileActivityTest {
                 assertNotNull(find(root,"generation_input"));
                 assertNotNull(find(root,"generate"));
                 assertNotNull(find(root,"save_draft"));
+                assertNotNull(find(root,"approve_generated"));
+                assertNotNull(find(root,"nav_Study"));
                 find(root,"nav_Settings").performClick();
                 assertNotNull(find(root,"api_key"));
             });

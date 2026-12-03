@@ -114,3 +114,19 @@ def list_drafts(directory):
         result.append({"id": value["id"], "kind": kind, "preview": _preview(kind, card),
                        "requires_review": True})
     return _json(result)
+
+
+def approve_generated(directory, raw):
+    """Only invoked after explicit user confirmation; use the existing local library guard."""
+    from .local_library import approve
+    value = json.loads(raw)
+    kind, card = _validate_draft(value)
+    return approve(directory, kind, card.model_dump_json())
+
+
+def approve_saved_draft(directory, draft_id):
+    _, values = _drafts(directory)
+    for value in values:
+        if value["id"] == draft_id:
+            return approve_generated(directory, _json(value))
+    raise ValueError("Draft not found")

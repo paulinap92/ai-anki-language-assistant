@@ -28,5 +28,12 @@ def test_generation_and_local_draft(monkeypatch, tmp_path):
     assert "aunar" in saved[0]["preview"]
     assert saved[0]["requires_review"]
     assert "fake-key" not in (tmp_path / "mobile_drafts.json").read_text()
+    from m2_bridge.local_library import practice, list_cards
+    assert json.loads(rt.approve_saved_draft(str(tmp_path), draft_id))["count"] == 1
+    assert json.loads(practice(str(tmp_path), 1))[0]["correct_answer"] == "aunar"
+    with pytest.raises(ValueError, match="Duplicate"):
+        rt.approve_generated(str(tmp_path), raw)
+    assert len(json.loads(list_cards(str(tmp_path)))) == 1
+    assert len(json.loads(rt.list_drafts(str(tmp_path)))) == 1
     with pytest.raises(ValueError):
         rt.generate(json.dumps(config), "fake-key", "unsupported", "aunar", "Spanish", "Polish")
