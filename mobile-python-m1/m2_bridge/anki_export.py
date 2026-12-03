@@ -91,6 +91,35 @@ def plan(directory, ids_json, models_json, existing_json):
             raise ValueError("Unsafe field separator")
         ready.append({"id": note_id, "target": label, "model": model,
                       "model_id": matching[0]["id"], "fields": ordered,
-                      "schema": schema})
+                      "schema": schema, "language": card.target_language,
+                      "speech_text": card.example if kind == "vocabulary" else card.sentence})
         existing.add(identity)
     return json.dumps({"ready": ready, "skipped": skipped}, ensure_ascii=False)
+
+
+def with_audio(row_json, sound_name, config_json):
+    """Attach only the filename returned by AnkiDroid's media provider."""
+    from datetime import datetime, timezone
+    import re
+    row, config = json.loads(row_json), json.loads(config_json)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:mp3|wav|wave|mpeg)", sound_name, re.IGNORECASE):
+        raise ValueError("Invalid media filename")
+    if config.get("provider") not in {"Gemini", "OpenAI"}:
+        raise ValueError("Invalid provider")
+    schema = row["schema"]
+    if not ({"Audio", "ExampleAudio"} & set(schema)):
+        raise ValueError("Destination has no audio field")
+    metadata = VocabularyFieldBuilder.audio_metadata_fields({
+        "AudioProvider": config["provider"], "AudioModel": config["tts_model"],
+        "AudioVoice": config["voice"], "AudioVoiceLabel": config["voice"],
+        "AudioSourceText": row["speech_text"], "AudioFile": sound_name,
+        "AudioGeneratedAt": datetime.now(timezone.utc).isoformat(),
+        "AudioCached": "false",
+    })
+    for name in ("Audio", "ExampleAudio"):
+        if name in schema:
+            row["fields"][schema.index(name)] = "[sound:" + sound_name + "]"
+    for name, value in metadata.items():
+        if name in schema:
+            row["fields"][schema.index(name)] = value
+    return json.dumps(row, ensure_ascii=False)

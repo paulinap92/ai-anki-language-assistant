@@ -1,6 +1,10 @@
 package es.everydayautomated.languageassistant.m1;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+import org.json.*;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -13,7 +17,7 @@ public class AnkiActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Spinner decks;
     private TextView status;
-    private Button practice,talk,export;
+    private Button practice,talk,export,templates;
     private boolean loading;
 
     @Override public void onCreate(Bundle saved){
@@ -29,6 +33,8 @@ public class AnkiActivity extends Activity {
         talk=new Button(this);talk.setText("Conversation from selected deck");talk.setTag("anki_talk");body.addView(talk);
         export=new Button(this);export.setText("Export approved cards");export.setTag("anki_export");body.addView(export);
         export.setOnClickListener(v->launch(AnkiExportActivity.class));
+        templates=new Button(this);templates.setText("Install missing original note types");templates.setTag("anki_templates");body.addView(templates);
+        templates.setOnClickListener(v->installTemplates());templates.setEnabled(false);
         practice.setEnabled(false);talk.setEnabled(false);export.setEnabled(false);
         practice.setOnClickListener(v->launch(LearningActivity.class));talk.setOnClickListener(v->launch(ConversationActivity.class));
         status.setText("Press Connect to grant access and list decks.");
@@ -40,7 +46,7 @@ public class AnkiActivity extends Activity {
         refresh();
     }
     private void refresh(){
-        loading=true;practice.setEnabled(false);talk.setEnabled(false);export.setEnabled(false);status.setText("Reading decks…");
+        loading=true;practice.setEnabled(false);talk.setEnabled(false);export.setEnabled(false);templates.setEnabled(false);status.setText("Reading decks…");
         worker.submit(()->{
             List<AnkiReader.Deck> result=null;
             try{result=new AnkiReader(this).decks();}catch(Exception ignored){}
@@ -51,7 +57,7 @@ public class AnkiActivity extends Activity {
                 ArrayAdapter<AnkiReader.Deck> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,list);
                 adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);decks.setAdapter(adapter);
                 status.setText(list.size()+" decks. Choose the deck matching your learning language. Parent decks can include subdecks.");
-                practice.setEnabled(!list.isEmpty());talk.setEnabled(!list.isEmpty());export.setEnabled(!list.isEmpty());
+                practice.setEnabled(!list.isEmpty());talk.setEnabled(!list.isEmpty());export.setEnabled(!list.isEmpty());templates.setEnabled(!list.isEmpty());
             });
         });
     }
@@ -59,6 +65,30 @@ public class AnkiActivity extends Activity {
         if(loading||!(decks.getSelectedItem() instanceof AnkiReader.Deck))return;
         AnkiReader.Deck deck=(AnkiReader.Deck)decks.getSelectedItem();
         startActivity(new Intent(this,activity).putExtra("anki_deck_id",deck.id).putExtra("anki_deck_name",deck.name));
+    }
+    private void installTemplates(){
+        if(loading||!(decks.getSelectedItem() instanceof AnkiReader.Deck))return;
+        AnkiReader.Deck deck=(AnkiReader.Deck)decks.getSelectedItem();
+        new AlertDialog.Builder(this).setTitle("Install original missing note types?")
+            .setMessage("Creates only missing AI Vocabulary / Grammar Light Card types with the desktop fields, HTML and CSS. Default deck: "+deck.name+". Existing types are never changed. If setup is interrupted, inspect the new type in AnkiDroid before using it.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Install",(d,w)->{
+                if(loading)return;loading=true;status.setText("Installing missing types…");
+                worker.submit(()->{
+                    int installed=0;boolean ok=true;
+                    try{
+                        if(!Python.isStarted())Python.start(new AndroidPlatform(getApplicationContext()));
+                        AnkiReader reader=new AnkiReader(this);
+                        String raw=Python.getInstance().getModule("m2_bridge.anki_templates").callAttr("missing_templates",reader.modelSchemas()).toString();
+                        JSONArray models=new JSONArray(raw);AnkiTemplateInstaller installer=new AnkiTemplateInstaller(this);
+                        for(int i=0;i<models.length();i++)if(installer.install(models.getJSONObject(i),deck.id))installed++;
+                    }catch(Exception e){ok=false;}
+                    final int count=installed;final boolean success=ok;
+                    runOnUiThread(()->{
+                        loading=false;if(isDestroyed()||isFinishing())return;
+                        status.setText(success?"Installed "+count+" missing original types. Existing types unchanged.":"Verified "+count+" new types before failure. Inspect any partly created type in AnkiDroid; no existing type was edited.");
+                    });
+                });
+            }).show();
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(request,permissions,grants);

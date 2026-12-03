@@ -33,6 +33,7 @@ android {
             main {
                 manifest.srcFile "src/product/AndroidManifest.xml"
                 java.srcDir "src/product/java"
+                res.srcDir "src/product/res"
             }
             androidTest { java.setSrcDirs(["src/productAndroidTest/java"]) }
         }
@@ -74,6 +75,7 @@ chaquopy {
     }
 }
 dependencies {
+    if (productUi) { implementation 'androidx.core:core:1.15.0' }
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }
