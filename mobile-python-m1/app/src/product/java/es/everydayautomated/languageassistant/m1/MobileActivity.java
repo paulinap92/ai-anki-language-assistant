@@ -42,15 +42,18 @@ public class MobileActivity extends Activity {
         TextView heading = text("Language Assistant", 26);
         heading.setTextColor(Color.rgb(18,45,68)); root.addView(heading);
         nav = new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL);
-        root.addView(nav);
-        for (String page : new String[]{"Create", "Drafts", "Study", "Settings"}) {
+        HorizontalScrollView navScroll = new HorizontalScrollView(this);
+        navScroll.addView(nav); root.addView(navScroll);
+        for (String page : new String[]{"Create", "Drafts", "Study", "Talk", "Settings"}) {
             Button button = new Button(this); button.setText(page);
             button.setTag("nav_"+page);
-            nav.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+            button.setAllCaps(false);
+            nav.addView(button, new LinearLayout.LayoutParams(-2, -2));
             button.setOnClickListener(v -> {
                 if (busy) return;
                 if ("Settings".equals(page)) settings();
                 else if ("Drafts".equals(page)) drafts();
+                else if ("Talk".equals(page)) startActivityForResult(new android.content.Intent(this, ConversationActivity.class), STUDY_REQUEST);
                 else if ("Study".equals(page)) startActivityForResult(new android.content.Intent(this, LearningActivity.class), STUDY_REQUEST);
                 else create();
             });
