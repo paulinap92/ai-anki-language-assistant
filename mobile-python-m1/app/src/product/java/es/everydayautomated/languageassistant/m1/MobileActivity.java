@@ -26,6 +26,7 @@ public class MobileActivity extends Activity {
     private boolean busy;
     private String pendingDraft;
     private String importedSource = "";
+    private String importedKind = "";
     private static final int STUDY_REQUEST = 411;
     private static final String[] MODEL_KEYS = {"text_model", "vision_model", "stt_model", "tts_model", "voice"};
     private static final String[] MODEL_LABELS = {"Text model", "Vision model", "Speech recognition model", "Speech synthesis model", "Voice"};
@@ -190,6 +191,8 @@ public class MobileActivity extends Activity {
         label("Create a flashcard");
         label("Choose a workflow. AI output is a draft requiring review.");
         Spinner mode = selector(new String[]{"Vocabulary","Provided example","Grammar"},"generation_mode");
+        if("grammar".equals(importedKind))mode.setSelection(2);
+        importedKind="";
         EditText input = field("Word, expression or grammar target / target | sentence", importedSource, true, "generation_input");
         importedSource = "";
         EditText topic = field("Optional topic / context", "", false, "topic");
@@ -255,7 +258,7 @@ public class MobileActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(request==STUDY_REQUEST && result==RESULT_OK && data!=null) {
             String value=data.getStringExtra("imported_text");
-            if(value!=null && value.length()<=4000) { importedSource=value; create(); }
+            if(value!=null && value.length()<=4000) { importedSource=value; importedKind=data.getStringExtra("generation_kind"); create(); }
         }
     }
     @Override protected void onDestroy() { worker.shutdown(); super.onDestroy(); }

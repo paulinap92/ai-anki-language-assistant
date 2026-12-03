@@ -24,6 +24,10 @@ public class LearningActivityTest {
                 review.performClick();
                 assertNotNull(activity.getWindow().getDecorView().findViewWithTag("raw_card"));
                 assertNotNull(activity.getWindow().getDecorView().findViewWithTag("validate_card"));
+                activity.getWindow().getDecorView().findViewWithTag("nav_Practice").performClick();
+                assertNotNull(activity.getWindow().getDecorView().findViewWithTag("practice_mode"));
+                activity.getWindow().getDecorView().findViewWithTag("nav_Import").performClick();
+                assertNotNull(activity.getWindow().getDecorView().findViewWithTag("pick_image"));
             });
         }finally{inst.runOnMainSync(activity::finish);}
     }
