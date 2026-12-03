@@ -45,7 +45,7 @@ public class MobileActivity extends Activity {
         nav = new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL);
         HorizontalScrollView navScroll = new HorizontalScrollView(this);
         navScroll.addView(nav); root.addView(navScroll);
-        for (String page : new String[]{"Create", "Drafts", "Study", "Talk", "Settings"}) {
+        for (String page : new String[]{"Create", "Batch", "Drafts", "Study", "Talk", "Settings"}) {
             Button button = new Button(this); button.setText(page);
             button.setTag("nav_"+page);
             button.setAllCaps(false);
@@ -54,6 +54,7 @@ public class MobileActivity extends Activity {
                 if (busy) return;
                 if ("Settings".equals(page)) settings();
                 else if ("Drafts".equals(page)) drafts();
+                else if ("Batch".equals(page)) startActivity(new android.content.Intent(this, BatchActivity.class));
                 else if ("Talk".equals(page)) startActivityForResult(new android.content.Intent(this, ConversationActivity.class), STUDY_REQUEST);
                 else if ("Study".equals(page)) startActivityForResult(new android.content.Intent(this, LearningActivity.class), STUDY_REQUEST);
                 else create();
