@@ -79,6 +79,40 @@ jobs:
           disable-animations: true
           working-directory: mobile-python-m1
           script: gradle --no-daemon -PengineMode=${{ matrix.mode }} :app:connectedDebugAndroidTest
+      - name: Assemble unsigned product release
+        if: matrix.mode == 'm4'
+        working-directory: mobile-python-m1
+        run: gradle --no-daemon -PengineMode=m4 :app:assembleRelease
+      - name: Inspect release and verify signing is still required
+        if: matrix.mode == 'm4'
+        working-directory: mobile-python-m1
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          apk="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$apk"
+          "$sdk/aapt" dump badging "$apk" > release-inspection.txt
+          grep -F "package: name='es.everydayautomated.languageassistant.mobile'" release-inspection.txt
+          grep -F "versionName='0.1.0-m6-alpha'" release-inspection.txt
+          grep -F "arm64-v8a" release-inspection.txt
+          grep -F "x86_64" release-inspection.txt
+          if grep -F "application-debuggable" release-inspection.txt; then exit 1; fi
+          if "$sdk/apksigner" verify "$apk"; then echo "Unexpected signature"; exit 1; fi
+          sha256sum "$apk" > release-sha256.txt
+          cat release-inspection.txt release-sha256.txt
+      - name: Upload unsigned install candidate
+        if: matrix.mode == 'm4'
+        uses: actions/upload-artifact@v4
+        with:
+          name: language-assistant-m6-unsigned
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            mobile-python-m1/app/build/outputs/apk/release/app-release-unsigned.apk
+            mobile-python-m1/release-inspection.txt
+            mobile-python-m1/release-sha256.txt
+            mobile-python-m1/M6_DEVICE_TEST.md
+            mobile-python-m1/tools/Sign-MobileRelease.ps1
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4

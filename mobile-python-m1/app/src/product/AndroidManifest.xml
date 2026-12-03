@@ -4,7 +4,7 @@
     <queries><provider android:authorities="com.ichi2.anki.flashcards"/></queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-    <application android:label="Language Assistant"
+    <application android:label="Language Assistant" android:icon="@drawable/ic_language_assistant"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.anki-media"
