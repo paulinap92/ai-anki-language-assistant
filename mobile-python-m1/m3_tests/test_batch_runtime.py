@@ -41,3 +41,34 @@ def test_grammar_rule_is_not_example(monkeypatch):
     result=json.loads(rt.extract(config,"fake","Have is stative.","English","Polish","Smart grammar import"))
     assert result[0]["sentence"]==""
     assert result[0]["source_rule"]=="Have is stative."
+
+
+def test_large_queue_has_no_ten_or_500_item_cap(tmp_path, monkeypatch):
+    folder=str(tmp_path)
+    rows=rt.manual_candidates("\n".join(f"term {i}" for i in range(620)), "vocabulary")
+    assert json.loads(rt.enqueue(folder,rows,"Spanish","Polish"))["added"]==620
+    pending=json.loads(rt.pending_ids(folder))
+    assert len(pending)==620
+    fake=Mock(side_effect=RuntimeError("stop after first"))
+    monkeypatch.setattr(rt,"generate",fake)
+    rt.generate_selected(folder,"{}","fake",json.dumps(pending))
+    assert fake.call_count==1
+    assert len(json.loads(rt.pending_ids(folder)))==620
+
+
+def test_recover_saved_draft_without_repeat_provider_call(tmp_path, monkeypatch):
+    from m2_bridge.mobile_runtime import save_draft
+    folder=str(tmp_path)
+    rt.enqueue(folder,rt.manual_candidates("aunar","vocabulary"),"Spanish","Polish")
+    row=json.loads(rt.list_queue(folder))[0]
+    card=VocabularyCard(word_or_phrase="aunar",target_language="Spanish",
+        part_of_speech="verb",definition="unir",example="Debemos aunar esfuerzos.",
+        translation="łączyć",example_translation="Połączmy siły.",synonyms=["unir"],
+        collocations=[],grammar_note="verbo")
+    raw=json.dumps({"kind":"vocabulary","card":card.model_dump(mode="json")})
+    save_draft(folder,raw,"batch-"+row["id"])
+    fake=Mock()
+    monkeypatch.setattr(rt,"generate",fake)
+    assert json.loads(rt.generate_one(folder,"{}","fake",row["id"]))["status"]=="draft"
+    fake.assert_not_called()
+    assert len(json.loads(list_drafts(folder)))==1

@@ -74,7 +74,7 @@ def _drafts(directory):
     if not path.exists():
         return path, []
     values = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(values, list) or len(values) > 500:
+    if not isinstance(values, list):
         raise ValueError("Invalid draft file")
     return path, values
 
@@ -90,13 +90,13 @@ def _validate_draft(value):
     return kind, card
 
 
-def save_draft(directory, raw):
+def save_draft(directory, raw, draft_id=None):
     value = json.loads(raw)
     kind, card = _validate_draft(value)
     path, values = _drafts(directory)
-    if len(values) >= 500:
-        raise ValueError("Draft limit reached")
-    draft_id = uuid.uuid4().hex
+    draft_id = draft_id or uuid.uuid4().hex
+    if any(entry["id"] == draft_id for entry in values):
+        return draft_id
     values.append({"id": draft_id, "kind": kind, "card": card.model_dump(mode="json"),
                    "source": str(value.get("source", ""))[:4000], "requires_review": True})
     path.parent.mkdir(parents=True, exist_ok=True)

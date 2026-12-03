@@ -15,7 +15,6 @@ from src.quality import normalize_lexical_value
 from src.practice.service import PracticeService
 
 _LOCK = RLock()
-MAX_NOTES = 500
 
 
 def _path(private_dir):
@@ -69,8 +68,6 @@ def approve(private_dir, kind, card_json):
     fields = json.loads(build_note_fields(card.model_dump_json(), kind))
     with _LOCK:
         notes = _read(private_dir)
-        if len(notes) >= MAX_NOTES:
-            raise ValueError("Local preview limit reached")
         key = [model, language, normalized]
         if any(note.get("identity") == key for note in notes):
             raise ValueError("Duplicate local card")

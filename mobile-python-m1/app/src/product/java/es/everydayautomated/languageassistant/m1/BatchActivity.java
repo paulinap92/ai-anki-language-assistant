@@ -18,6 +18,11 @@ public class BatchActivity extends Activity {
     private TextView status;
     private EditText source;
     private boolean busy;
+    private final java.util.concurrent.atomic.AtomicBoolean pauseRequested=new java.util.concurrent.atomic.AtomicBoolean(false);
+    private volatile boolean generating;
+    private Button pauseButton;
+    private int queuePage=0;
+    private static final int PAGE_SIZE=50;
     private final ArrayList<CheckBox> selections=new ArrayList<>();
     private final ArrayList<JSONObject> candidates=new ArrayList<>();
     private final LinkedHashMap<String,CheckBox> queued=new LinkedHashMap<>();
@@ -33,6 +38,8 @@ public class BatchActivity extends Activity {
         Spinner mode=new Spinner(this);mode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
             new String[]{"Vocabulary","Provided examples","Grammar","Smart vocabulary","Smart grammar import","Mixed"}));body.addView(mode);
         status=text(body,"",14);
+        pauseButton=new Button(this);pauseButton.setText("Pause generation");pauseButton.setTag("batch_pause");pauseButton.setEnabled(false);body.addView(pauseButton);
+        pauseButton.setOnClickListener(v->{pauseRequested.set(true);pauseButton.setEnabled(false);status.setText("Pausing after the current request…");});
         button(body,"Prepare manual list","batch_manual",()->{
             int i=mode.getSelectedItemPosition();String value=source.getText().toString();
             if(i>2){status.setText("Choose Vocabulary, Provided examples or Grammar for a manual list.");return;}
@@ -93,20 +100,58 @@ public class BatchActivity extends Activity {
     private void refresh(){task("Loading queue…",()->py().callAttr("list_queue",folder).toString(),this::renderQueue);}
     private void renderQueue(String raw)throws Exception{
         queue.removeAllViews();queued.clear();JSONArray rows=new JSONArray(raw);
-        text(queue,"Persistent queue · "+rows.length()+" items",20);
+        JSONArray allPending=new JSONArray();
+        int drafts=0,errors=0;
         for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);
+            String state=row.getString("status");
+            if(state.equals("draft"))drafts++;else if(state.equals("pending")||state.equals("error"))allPending.put(row.getString("id"));
+            if(state.equals("error"))errors++;
+        }
+        text(queue,"Queue · "+rows.length()+" total · "+drafts+" drafts · "+errors+" errors",20);
+        queuePage=Math.max(0,Math.min(queuePage,Math.max(0,(rows.length()-1)/PAGE_SIZE)));
+        int start=queuePage*PAGE_SIZE,end=Math.min(start+PAGE_SIZE,rows.length());
+        text(queue,"Showing "+(rows.length()==0?0:start+1)+"–"+end+" of "+rows.length(),14);
+        if(start>0)button(queue,"Previous page","queue_previous",()->{queuePage--;try{renderQueue(raw);}catch(Exception ignored){}});
+        if(end<rows.length())button(queue,"Next page","queue_next",()->{queuePage++;try{renderQueue(raw);}catch(Exception ignored){}});
+        button(queue,"Generate all pending / retry (API)","batch_generate_all",()->startGeneration(allPending));
+        for(int i=start;i<end;i++){
             JSONObject row=rows.getJSONObject(i);String id=row.getString("id"),state=row.getString("status");
             CheckBox cb=new CheckBox(this);cb.setText(state+" · "+row.getString("kind")+" · "+row.optString("target")+"\n"+row.optString("sentence"));
             cb.setEnabled(!state.equals("draft"));queue.addView(cb);queued.put(id,cb);
             button(queue,"Remove queue item","remove_"+id,()->confirm("Remove this queue row? Saved drafts are retained.",()->task("Removing…",()->py().callAttr("remove",folder,id).toString(),v->refresh())));
         }
-        button(queue,"Generate selected (API, max 10)","batch_generate",()->{
-            JSONArray ids=new JSONArray();for(Map.Entry<String,CheckBox> e:queued.entrySet())if(e.getValue().isEnabled()&&e.getValue().isChecked())ids.put(e.getKey());
-            if(ids.length()==0||ids.length()>10){status.setText("Select 1–10 pending or failed rows.");return;}
-            confirm("Generate "+ids.length()+" cards? This may make up to "+ids.length()+" generation calls, plus SDK retries. Results remain unapproved drafts. Stops at first error.",()->task("Generating…",()->provider((c,k)->
-                py().callAttr("generate_selected",folder,c,k,ids.toString()).toString()),this::renderQueue));
+        button(queue,"Generate selected on this page (API)","batch_generate",()->{
+            JSONArray ids=new JSONArray();
+            for(Map.Entry<String,CheckBox> entry:queued.entrySet())if(entry.getValue().isEnabled()&&entry.getValue().isChecked())ids.put(entry.getKey());
+            startGeneration(ids);
         });
-        text(queue,"Open Drafts in the main screen to review generated cards and approve them locally.",15);
+        text(queue,"Open Drafts to review generated cards. Pause or leave this screen to stop after the current request. Resume pending items explicitly.",15);
     }
-    @Override protected void onDestroy(){worker.shutdown();super.onDestroy();}
+    private void startGeneration(JSONArray ids){
+        if(busy||ids.length()==0){status.setText("Select pending or failed items first.");return;}
+        confirm("Generate "+ids.length()+" cards? Up to one generation call per item, plus SDK retries. Pause at any time. No automatic approval.",()->{
+            if(busy)return;
+            pauseRequested.set(false);generating=true;pauseButton.setEnabled(true);
+            task("Generating 0 / "+ids.length(),()->{
+                try{
+                    return provider((cfg,key)->{
+                        int done=0;
+                        for(int n=0;n<ids.length()&&!pauseRequested.get();n++){
+                            JSONObject result=new JSONObject(py().callAttr("generate_one",folder,cfg,key,ids.getString(n)).toString());
+                            if(!"draft".equals(result.getString("status")))break;
+                            final int count=++done;
+                            runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&!pauseRequested.get())status.setText("Generated "+count+" / "+ids.length());});
+                        }
+                        return py().callAttr("list_queue",folder).toString();
+                    });
+                }finally{
+                    generating=false;
+                    runOnUiThread(()->{if(!isDestroyed())pauseButton.setEnabled(false);});
+                }
+            },raw->{renderQueue(raw);status.setText(pauseRequested.get()?"Paused. Resume pending items when ready.":"Run ended. Review queue status.");});
+        });
+    }
+    @Override protected void onStop(){if(generating)pauseRequested.set(true);super.onStop();}
+    @Override protected void onDestroy(){pauseRequested.set(true);worker.shutdown();super.onDestroy();}
 }
