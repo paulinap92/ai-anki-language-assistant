@@ -4,28 +4,39 @@ plugins {
 }
 def fullEngine = providers.gradleProperty("fullEngine").orElse("false").get().toBoolean()
 def engineMode = providers.gradleProperty("engineMode").orElse(fullEngine ? "full" : "pure").get()
-if (!(engineMode in ["pure", "full", "m2", "m3"])) throw new GradleException("Invalid engine mode")
+if (!(engineMode in ["pure", "full", "m2", "m3", "m4"])) throw new GradleException("Invalid engine mode")
 fullEngine = engineMode != "pure"
+def productUi = engineMode == "m4"
 def staged = file("$buildDir/staged-python")
 if (!new File(staged, "m1_manifest.json").isFile()) {
     throw new GradleException("Run python stage_engine.py --mode pure (or full) from mobile-python-m1 first.")
 }
-def manifest = new groovy.json.JsonSlurper().parse(new File(staged, "m1_manifest.json"))
-if (manifest.mode != engineMode) {
-    throw new GradleException("Staged Python mode does not match -PfullEngine.")
+def stagingManifest = new groovy.json.JsonSlurper().parse(new File(staged, "m1_manifest.json"))
+if (stagingManifest.mode != engineMode) {
+    throw new GradleException("Staged Python mode does not match the requested engine mode.")
 }
 android {
     namespace 'es.everydayautomated.languageassistant.m1'
     compileSdk 35
     defaultConfig {
-        applicationId 'es.everydayautomated.languageassistant.m1'
+        applicationId = productUi ? 'es.everydayautomated.languageassistant.mobile' : 'es.everydayautomated.languageassistant.m1'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '0.0.1-m1'
+        versionCode productUi ? 7 : 1
+        versionName = productUi ? '0.1.1-m6-alpha' : '0.0.1-m1'
         ndk { abiFilters "arm64-v8a", "x86_64" }
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         buildConfigField 'String', 'ENGINE_MODE', '"' + engineMode + '"'
+    }
+    if (productUi) {
+        sourceSets {
+            main {
+                manifest.srcFile "src/product/AndroidManifest.xml"
+                java.srcDir "src/product/java"
+                res.srcDir "src/product/res"
+            }
+            androidTest { java.setSrcDirs(["src/productAndroidTest/java"]) }
+        }
     }
     buildFeatures { buildConfig true }
     compileOptions {
@@ -37,26 +48,26 @@ chaquopy {
     defaultConfig {
         version = "3.13"
         pip {
-            install("pytest==8.4.2")
+            if (!productUi) { install("pytest==8.4.2") }
             if (fullEngine) {
                 // Only pydantic-core wheels are fetched from Flet, in an isolated step.
                 options("--find-links", file("$rootDir/wheelhouse").absolutePath)
                 install("pydantic==2.14.3")
                 install("pydantic-core==2.50.4")
-                if (engineMode in ["m2", "m3"]) {
+                if (engineMode in ["m2", "m3", "m4"]) {
                     install("requests==2.32.5")
                     install("python-dotenv==1.1.1")
                     install("pypdf==6.1.1")
                 }
-                if (engineMode == "m3") {
+                if (engineMode in ["m3", "m4"]) {
                     install("google-genai==3.6.1")
                     install("openai==3.62.0")
                     install("jiter==0.19.0")
                 }
             }
         }
-        extractPackages("m1_regression")
-        if (engineMode in ["m2", "m3"]) { extractPackages("m2_bridge") }
+        if (!productUi) { extractPackages("m1_regression") }
+        if (engineMode in ["m2", "m3", "m4"]) { extractPackages("m2_bridge") }
         pyc { src = false }
     }
     sourceSets {
@@ -64,6 +75,7 @@ chaquopy {
     }
 }
 dependencies {
+    if (productUi) { implementation 'androidx.core:core:1.15.0' }
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }

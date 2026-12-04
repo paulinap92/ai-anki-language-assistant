@@ -50,8 +50,8 @@ def build_note_fields(card_json, kind, audio_metadata_json="{}"):
 def build_exercises(notes_json, seed=None):
     """Reuse the original offline practice algorithm; no LLM request."""
     notes = json.loads(notes_json)
-    if not isinstance(notes, list) or len(notes) > 500:
-        raise ValueError("Expected at most 500 normalized notes")
+    if not isinstance(notes, list):
+        raise ValueError("Expected normalized notes")
     items = PracticeService.from_anki_cards(notes)
     questions = PracticeService.build_questions(items, rng=random.Random(seed))
     return _dump([asdict(q) for q in questions])
