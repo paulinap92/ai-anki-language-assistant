@@ -111,12 +111,17 @@ public class MobileActivity extends Activity {
         busy = true; status.setText(message);
         worker.submit(() -> {
             String result = null; boolean ok = false;
-            try { result = task.execute(); ok = true; } catch (Exception ignored) {}
+            String errorCode = "ANDROID_OR_BRIDGE";
+            try { result = task.execute(); ok = true; }
+            catch (com.chaquo.python.PyException ex) { errorCode="PYTHON_BRIDGE"; }
+            catch (SecurityException ex) { errorCode="LOCAL_SECURITY"; }
+            catch (Exception ignored) {}
+            final String safeErrorCode=errorCode;
             final String output = result; final boolean done = ok;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 busy = false;
-                if (!done) { status.setText("Operation failed. Check settings, input and connectivity."); return; }
+                if (!done) { status.setText("Operation failed ["+safeErrorCode+"]. Please report this code."); return; }
                 try { status.setText(""); success.accept(output); }
                 catch (Exception ignored) { status.setText("Could not display result."); }
             });
@@ -177,10 +182,39 @@ public class MobileActivity extends Activity {
                 else { status.setText("Settings saved locally."); }
             });
         });
+        button("Test saved AI connection (API)", "test_provider", () -> {
+            run("Testing saved provider…", () -> {
+                ProviderSecretStore.Credential credential=secrets.load();
+                if(credential==null||!credential.provider.equals(prefs.getString("provider","Gemini")))return "";
+                return module(this,"m2_bridge.diagnostics").callAttr("test_connection",providerConfig(credential.provider).toString(),credential.apiKey).toString();
+            }, result -> {
+                if(result.isEmpty()){status.setText("Save settings and API key first.");return;}
+                JSONObject report=new JSONObject(result);
+                status.setText(report.getBoolean("ok")?"AI connection OK (text model).":diagnosticMessage(report));
+            });
+        });
         button("Remove stored API key", "remove_key", () ->
             run("Removing…", () -> { secrets.clear(); return ""; }, v -> status.setText("Key removed.")));
     }
 
+    private static String diagnosticMessage(JSONObject report) {
+        String code=report.optString("code","ENGINE_ERROR"), stage=report.optString("stage","unknown");
+        String detail;
+        switch(code){
+            case "AUTH_OR_ACCESS": detail="API key or model access rejected.";break;
+            case "MODEL_NOT_FOUND": detail="Text model unavailable for this API key.";break;
+            case "QUOTA_OR_RATE_LIMIT": detail="Check provider credits, quota or rate limit.";break;
+            case "REQUEST_REJECTED": detail="Provider rejected request; check key and model configuration.";break;
+            case "NETWORK_OR_TLS": detail="Network or certificate connection problem.";break;
+            case "NETWORK_TIMEOUT": detail="Provider did not respond in time.";break;
+            case "PROVIDER_UNAVAILABLE": detail="Provider service error.";break;
+            case "PYTHON_DEPENDENCY": detail="Missing Python dependency.";break;
+            case "INVALID_DATA": detail="Input, configuration or generated card failed validation.";break;
+            case "EMPTY_RESPONSE": detail="Provider returned no text.";break;
+            default: detail="Unexpected engine error.";
+        }
+        return detail+" ["+stage+"/"+code+"]";
+    }
     private JSONObject providerConfig(String provider) throws Exception {
         JSONObject config = new JSONObject(); config.put("provider",provider);
         String[] defaults = "OpenAI".equals(provider) ? OPENAI_DEFAULTS : GEMINI_DEFAULTS;
@@ -207,13 +241,15 @@ public class MobileActivity extends Activity {
             run("Generating with your selected provider…", () -> {
                 ProviderSecretStore.Credential credential=secrets.load();
                 if (credential==null || !credential.provider.equals(prefs.getString("provider","Gemini"))) return "";
-                return module(this,"m2_bridge.mobile_runtime").callAttr("generate",
+                return module(this,"m2_bridge.diagnostics").callAttr("checked_generate",
                     providerConfig(credential.provider).toString(), credential.apiKey, kind, value,
                     prefs.getString("language","Spanish"), prefs.getString("support","Polish"), context).toString();
             }, output -> {
                 if (output.isEmpty()) { status.setText("Save an API key in Settings first."); return; }
-                JSONObject draft = new JSONObject(output);
-                pendingDraft = output;
+                JSONObject report = new JSONObject(output);
+                if(!report.getBoolean("ok")){status.setText(diagnosticMessage(report));return;}
+                JSONObject draft=report.getJSONObject("draft");
+                pendingDraft = draft.toString();
                 preview.setText(draft.getString("preview"));
                 status.setText("Review the generated content before saving.");
             });

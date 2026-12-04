@@ -22,8 +22,8 @@ android {
         applicationId = productUi ? 'es.everydayautomated.languageassistant.mobile' : 'es.everydayautomated.languageassistant.m1'
         minSdk 24
         targetSdk 34
-        versionCode productUi ? 6 : 1
-        versionName = productUi ? '0.1.0-m6-alpha' : '0.0.1-m1'
+        versionCode productUi ? 7 : 1
+        versionName = productUi ? '0.1.1-m6-alpha' : '0.0.1-m1'
         ndk { abiFilters "arm64-v8a", "x86_64" }
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         buildConfigField 'String', 'ENGINE_MODE', '"' + engineMode + '"'

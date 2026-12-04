@@ -93,7 +93,7 @@ jobs:
           test -s "$apk"
           "$sdk/aapt" dump badging "$apk" > release-inspection.txt
           grep -F "package: name='es.everydayautomated.languageassistant.mobile'" release-inspection.txt
-          grep -F "versionName='0.1.0-m6-alpha'" release-inspection.txt
+          grep -F "versionName='0.1.1-m6-alpha'" release-inspection.txt
           grep -F "arm64-v8a" release-inspection.txt
           grep -F "x86_64" release-inspection.txt
           if grep -F "application-debuggable" release-inspection.txt; then exit 1; fi
